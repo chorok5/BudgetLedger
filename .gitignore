@@ -1,0 +1,9 @@
+node_modules/
+coverage/
+*.tgz
+.env
+.env.*
+ledger.json
+ledger.pending
+ledger.lock
+.aider*

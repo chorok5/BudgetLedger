@@ -1,0 +1,49 @@
+{
+  "name": "local-budget-ledger",
+  "version": "0.1.0",
+  "description": "Persistent local budget reservations and usage settlement for automation",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "import": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "docs",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check src/index.mjs",
+    "example": "node examples/basic.mjs",
+    "example:agent": "node examples/agent.mjs",
+    "example:quota": "node examples/quota.mjs"
+  },
+  "license": "MIT",
+  "types": "./src/index.d.mts",
+  "keywords": [
+    "budget",
+    "quota",
+    "reservation",
+    "api",
+    "automation",
+    "local-first"
+  ],
+  "author": "chorok5",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chorok5/BudgetLedger.git"
+  },
+  "homepage": "https://github.com/chorok5/BudgetLedger#readme",
+  "bugs": {
+    "url": "https://github.com/chorok5/BudgetLedger/issues"
+  }
+}
