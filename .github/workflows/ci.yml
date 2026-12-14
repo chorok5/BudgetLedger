@@ -11,8 +11,8 @@ jobs:
         node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
       - run: npm run check
@@ -21,3 +21,4 @@ jobs:
       - run: npm run example:agent
       - run: npm run example:quota
       - run: npm pack --dry-run
+
