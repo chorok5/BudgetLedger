@@ -1,6 +1,14 @@
 # BudgetLedger
 
+[![npm](https://img.shields.io/npm/v/local-budget-ledger)](https://www.npmjs.com/package/local-budget-ledger) [![CI](https://github.com/chorok5/BudgetLedger/actions/workflows/ci.yml/badge.svg)](https://github.com/chorok5/BudgetLedger/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Node.js](https://img.shields.io/badge/Node.js-22%2B-43853d) ![Dependencies](https://img.shields.io/badge/runtime_dependencies-0-blue)
+
 A small, dependency-free Node.js library for persistent budget reservations and usage settlement.
+
+## Use cases
+
+- API clients that reserve request credits before launching a batch.
+- Agent runners that track caller-reported token or credit usage across restarts.
+- Local scheduled jobs that must reject work when a daily or billing-period limit is reached.
 
 ## Why
 
@@ -16,7 +24,35 @@ npm install local-budget-ledger
 import { openBudgetLedger } from "local-budget-ledger";
 ```
 
-See the offline examples below for initialization and configuration.
+### Runnable offline example
+
+Save as `demo.mjs` and run `node demo.mjs`. The dates and usage are simulated, and storage is disposable.
+
+```js
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openBudgetLedger } from 'local-budget-ledger';
+const root = await mkdtemp(join(tmpdir(), 'budget-demo-'));
+const digest = (s) => createHash('sha256').update(s).digest('hex');
+try {
+  const at = Date.parse('2026-01-01T12:00:00Z');
+  const ledger = openBudgetLedger(root, { provider: 'example-api', accountId: 'demo', periodLimitUnits: 1000,
+    dailyLimitUnits: 400, safetyReserveUnits: 50,
+    billingPeriod: { id: 'example-period', start: '2026-01-01T00:00:00Z', end: '2026-02-01T00:00:00Z' } });
+  await ledger.initialize();
+  const id = digest(randomUUID());
+  const reservation = await ledger.reserve({ id, maxUnits: 100, at, plannedEnd: at + 60000, usedUnits: 200, confirmedAt: at });
+  console.log(reservation.status, reservation.periodProjectedUnits);
+  if (reservation.status === 'RESERVED') {
+    // Simulated API call. In production, settle only once the actual usage is known.
+    const receipt = { actualUnits: 60, finishedAt: at + 1000 };
+    console.log(await ledger.settle(id, { ...receipt, receiptSha256: digest(JSON.stringify(receipt)) }));
+  }
+  console.log(await ledger.preview(0, at + 1000));
+} finally { await rm(root, { recursive: true, force: true }); }
+```
 
 ## Try locally
 
@@ -52,6 +88,18 @@ flowchart TD
 
 ## API
 
+| API | Purpose |
+| --- | --- |
+| `budgetConfig(config)` | Validate and normalize configuration. |
+| `readBudgetConfig(path)` | Read and validate a JSON configuration. |
+| `openBudgetLedger(root, config)` | Open a ledger handle. |
+| `ledger.initialize()` | Create new persistent storage once. |
+| `ledger.reserve(input)` | Admit or block a reservation. |
+| `ledger.settle(id, receipt)` | Record known actual usage. |
+| `ledger.preview(maxUnits, at)` | Inspect projected totals, not authorization. |
+
+### Detailed behavior
+
 - `openBudgetLedger(root, config)` creates a handle. It does not create storage until `initialize()` is called.
 - `initialize()` explicitly creates a new ledger. It refuses to overwrite an existing ledger. Call once per provider/account, not on every restart.
 - `reserve({ id, maxUnits, at, plannedEnd, usedUnits, confirmedAt })` checks the budget and atomically records an admitted reservation, returning `RESERVED` or `BLOCKED`. Do not execute a job unless reserved. IDs are unique lowercase 64-character hexadecimal strings. Times are UTC epoch milliseconds. Planned work must end within the same UTC day and billing period.
@@ -70,9 +118,29 @@ All quantities use one caller-defined integer unit, such as requests, credits, o
 - An interrupted write, leftover lock, missing ledger or checksum failure blocks operation. Never automatically delete a lock, pending file or ledger. See [offline recovery guidance](docs/recovery.md); automated recovery is intentionally not provided.
 - SHA-256 detects accidental changes but does not authenticate a malicious editor. Power-loss durability and filesystem-specific behavior have not been comprehensively verified.
 - Ledger size is limited to 8 MiB. There is no pruning, migration or compaction API. Unknown settlement quantities must remain reserved; no automatic expiration or cancellation.
-- All 13 runtime tests and three offline examples passed in local Linux and operator-reported Windows Node.js 22 environments for the release candidate. The runtime and tests are unchanged in this release. Hosted CI, macOS, Node.js 24, sustained load, power-loss behavior and comprehensive reconciliation remain unverified.
+- All 13 runtime tests and three offline examples passed in local Linux and operator-reported Windows Node.js 22 environments for the release candidate. The runtime and tests are unchanged in this release. See the CI badge for current hosted test results. Sustained load, power-loss behavior and comprehensive reconciliation remain unverified.
 
 Do not migrate an existing application's ledger into this library without independent compatibility checks.
+
+## Related packages
+
+These independently usable libraries cover different stages of local automation. They do not require one another.
+
+```mermaid
+flowchart LR
+  A[BudgetLedger: reserve usage] --> B[Run application task]
+  B --> C[ArchiveSeal: verify archive]
+  C --> D[SafeRetention: review and remove source]
+```
+
+- [ArchiveSeal](https://github.com/chorok5/ArchiveSeal) — `local-archive-seal`.
+- [SafeRetention](https://github.com/chorok5/SafeRetention) — `local-safe-retention`.
+
+ArchiveSeal receipts describe restored content; SafeRetention independently verifies both enrolled files. A successful budget reservation does not guarantee external charges or successful task execution.
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/chorok5/BudgetLedger/blob/main/CONTRIBUTING.md) on GitHub and [SECURITY.md](SECURITY.md) for security reporting.
 
 ## License
 
